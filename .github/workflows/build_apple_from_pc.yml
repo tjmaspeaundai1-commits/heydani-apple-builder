@@ -1,0 +1,423 @@
+name: Build Hey Dani All Platforms (Win, Linux, macOS, iOS, Android)
+
+on:
+  workflow_dispatch:
+    inputs:
+      portal_url:
+        description: "PC Hey Dani Tunnel URL (e.g. https://heydani.me)"
+        required: true
+        default: "https://heydani.me"
+      vault_key:
+        description: "Private Vault Password"
+        required: true
+        default: "Tjmas@2026"
+      version:
+        description: "Desktop version tag"
+        required: false
+        default: "1.0.89"
+      remote_core_version:
+        description: "Remote Core version tag"
+        required: false
+        default: "1.0.17"
+      build_windows:
+        description: "Build Windows installer"
+        required: false
+        type: boolean
+        default: false
+      build_linux:
+        description: "Build Linux packages"
+        required: false
+        type: boolean
+        default: true
+      build_macos:
+        description: "Build macOS DMG"
+        required: false
+        type: boolean
+        default: true
+      build_ios:
+        description: "Build iOS IPA"
+        required: false
+        type: boolean
+        default: false
+      build_android:
+        description: "Build Android APK/AAB"
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  build-windows:
+    if: ${{ inputs.build_windows == true }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Pull Full Build Kit from PC Vault
+        shell: pwsh
+        env:
+          PORTAL_URL: ${{ inputs.portal_url }}
+          VAULT_KEY: ${{ inputs.vault_key }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -fSL -H "X-Mac-Build-Key: $env:VAULT_KEY" "$env:PORTAL_URL/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.0.89' }}_Full_Build_Kit.zip" -o kit.zip
+          Remove-Item -Recurse -Force heydani_kit -ErrorAction SilentlyContinue
+          python -c "import zipfile; zipfile.ZipFile('kit.zip').extractall('heydani_kit')"
+
+      - name: Install dependencies & build Windows WPF Setup Installer v1.0.37
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          pip install -r heydani_kit/desktop/requirements.txt
+          python heydani_kit/desktop/build_win_installer.py --version 1.0.37
+          Get-ChildItem heydani_kit/desktop/dist
+
+      - name: Upload Windows binary & SHA-256 to PC Vault
+        shell: pwsh
+        continue-on-error: true
+        env:
+          HEYDANI_PORTAL_URL: ${{ inputs.portal_url }}
+          HEYDANI_UPLOAD_KEY: ${{ inputs.vault_key }}
+        run: |
+          python heydani_kit/upload_to_vault.py heydani_kit/desktop/dist/HeyDani_v1.0.37_win64.exe
+          python heydani_kit/upload_to_vault.py heydani_kit/desktop/dist/HeyDani_v1.0.37_win64.exe.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: heydani-windows-v1.0.37
+          path: |
+            heydani_kit/desktop/dist/HeyDani_v1.0.37_win64.exe
+            heydani_kit/desktop/dist/HeyDani_v1.0.37_win64.exe.sha256
+          if-no-files-found: error
+
+  build-linux:
+    if: ${{ inputs.build_linux != false }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Pull Full Build Kit from PC Vault
+        env:
+          PORTAL_URL: ${{ inputs.portal_url }}
+          VAULT_KEY: ${{ inputs.vault_key }}
+        run: |
+          curl -fSL -H "X-Mac-Build-Key: ${VAULT_KEY}" \
+            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.0.89' }}_Full_Build_Kit.zip" -o kit.zip
+          rm -rf heydani_kit
+          unzip -q kit.zip -d heydani_kit
+
+      - name: Install native libs, build Linux Remote Core & Desktop binary
+        run: |
+          VER="${{ github.event.inputs.version || '1.0.89' }}"
+          RC_VER="${{ github.event.inputs.remote_core_version || '1.0.17' }}"
+          sudo apt-get update -y
+          sudo apt-get install -y build-essential patchelf python3-dev dpkg-dev pipewire-bin pulseaudio-utils xclip grim portaudio19-dev libportaudio2 libsndfile1 ffmpeg curl xdotool x11-xserver-utils xvfb
+          python -m pip install --upgrade pip
+          pip install -r heydani_kit/desktop/requirements.txt pyinstaller
+          if [ -d "heydani_kit/remote_core" ]; then
+            echo "=== Testing & Compiling HeyDaniRemoteCore (Linux amd64, public) ==="
+            (
+              cd heydani_kit/remote_core
+              mkdir -p dist
+              CGO_ENABLED=0 go test -v ./...
+              CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o dist/HeyDaniRemoteCore .
+              chmod +x dist/HeyDaniRemoteCore
+              tar -czf "dist/HeyDani_RemoteCore_v${RC_VER}_linux_amd64.tar.gz" -C dist HeyDaniRemoteCore
+              (cd dist && sha256sum "HeyDani_RemoteCore_v${RC_VER}_linux_amd64.tar.gz" > "HeyDani_RemoteCore_v${RC_VER}_linux_amd64.tar.gz.sha256")
+            )
+            echo "=== Smoke testing HeyDaniRemoteCore under Xvfb ==="
+            xvfb-run -a -s "-screen 0 1920x1080x24" bash -c '
+              heydani_kit/remote_core/dist/HeyDaniRemoteCore --port 18779 --token test_linux_tok_1234 >/tmp/rc_smoke.log 2>&1 &
+              RC_PID=$!
+              trap "kill $RC_PID 2>/dev/null || true" EXIT
+              for i in $(seq 1 15); do
+                if curl -sf http://127.0.0.1:18779/api/remote/ping | grep -q "heydani-remote-core"; then
+                  echo "RemoteCore ping OK: $(curl -sf http://127.0.0.1:18779/api/remote/ping)"
+                  curl -sf -H "X-Dani-Token: test_linux_tok_1234" http://127.0.0.1:18779/api/remote/monitors
+                  echo ""
+                  exit 0
+                fi
+                sleep 0.5
+              done
+              cat /tmp/rc_smoke.log || true
+              exit 1
+            '
+          fi
+          python heydani_kit/desktop/build_binary.py --backend pyinstaller --version "${VER}"
+          ls -lh heydani_kit/desktop/dist
+
+      - name: Smoke test compiled Linux binary
+        run: |
+          VER="${{ github.event.inputs.version || '1.0.89' }}"
+          BIN_PATH="heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin"
+          chmod +x "${BIN_PATH}"
+          rm -rf /tmp/heydani-smoke
+          mkdir -p /tmp/heydani-smoke
+          HOME=/tmp/heydani-smoke "${BIN_PATH}" --headless --port 18799 >/tmp/heydani-smoke/server.log 2>&1 &
+          BIN_PID=$!
+          cleanup() {
+            kill "${BIN_PID}" 2>/dev/null || true
+            wait "${BIN_PID}" 2>/dev/null || true
+            pkill -f "/tmp/heydani-smoke/.heydani_standalone/addons/remote_core/HeyDaniRemoteCore" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          OK=0
+          for i in $(seq 1 25); do
+            HTTP_CODE="$(curl -s -o /tmp/heydani-smoke/ping.json -w "%{http_code}" http://127.0.0.1:18799/api/ping || true)"
+            if [ "${HTTP_CODE}" = "200" ] && grep -q "\"${VER}\"" /tmp/heydani-smoke/ping.json; then
+              echo "Smoke test passed on attempt ${i}: $(cat /tmp/heydani-smoke/ping.json)"
+              OK=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "${OK}" -ne 1 ]; then
+            echo "Binary smoke test failed!"
+            cat /tmp/heydani-smoke/server.log || true
+            exit 1
+          fi
+          RC_OK=0
+          for i in $(seq 1 15); do
+            RC_CODE="$(curl -s -o /tmp/heydani-smoke/rc_ping.json -w "%{http_code}" http://127.0.0.1:18770/api/remote/ping || true)"
+            if [ "${RC_CODE}" = "200" ] && grep -q "heydani-remote-core" /tmp/heydani-smoke/rc_ping.json; then
+              echo "Auto-started bundled RemoteCore OK on attempt ${i}: $(cat /tmp/heydani-smoke/rc_ping.json)"
+              RC_OK=1
+              break
+            fi
+            sleep 1
+          done
+          test -x /tmp/heydani-smoke/.heydani_standalone/addons/remote_core/HeyDaniRemoteCore
+          if [ "${RC_OK}" -ne 1 ]; then
+            echo "Bundled RemoteCore auto-start failed!"
+            cat /tmp/heydani-smoke/.heydani_standalone/remote_core.log || true
+            cat /tmp/heydani-smoke/server.log || true
+            exit 1
+          fi
+
+      - name: Build & verify closed-source Linux .deb package (with bundled Remote Core)
+        run: |
+          VER="${{ github.event.inputs.version || '1.0.89' }}"
+          BIN_PATH="heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin"
+          DEB_PATH="heydani_kit/desktop/dist/HeyDani_v${VER}_linux_amd64.deb"
+          RC_BIN="heydani_kit/remote_core/dist/HeyDaniRemoteCore"
+          RC_FLAG=""
+          if [ -f "${RC_BIN}" ]; then
+            RC_FLAG="--remote-core ${RC_BIN}"
+          fi
+          python heydani_kit/desktop/build_linux_pkg.py \
+            --binary "${BIN_PATH}" \
+            ${RC_FLAG} \
+            --version "${VER}" \
+            --output-deb "${DEB_PATH}" \
+            --deb-only
+          echo "=== .deb member listing ==="
+          dpkg-deb -c "${DEB_PATH}"
+          if dpkg-deb -c "${DEB_PATH}" | grep -E '\.py$'; then
+            echo "ERROR: .py source file detected inside closed-source .deb!"
+            exit 1
+          fi
+          dpkg-deb -c "${DEB_PATH}" | grep -q '/opt/heydani/heydani-bin'
+          dpkg-deb -c "${DEB_PATH}" | grep -q '/opt/heydani/HeyDaniRemoteCore'
+          dpkg-deb -c "${DEB_PATH}" | grep -q '/usr/share/icons/hicolor/512x512/apps/heydani.png'
+          dpkg-deb -c "${DEB_PATH}" | grep -q '/usr/share/applications/heydani.desktop'
+          dpkg-deb -c "${DEB_PATH}" | grep -q '/usr/bin/heydani'
+          (cd heydani_kit/desktop/dist && sha256sum "HeyDani_v${VER}_linux_x64.bin" > "HeyDani_v${VER}_linux_x64.bin.sha256")
+          (cd heydani_kit/desktop/dist && sha256sum "HeyDani_v${VER}_linux_amd64.deb" > "HeyDani_v${VER}_linux_amd64.deb.sha256")
+          ls -lh heydani_kit/desktop/dist
+
+      - name: Upload Linux binary, .deb, Remote Core & SHA-256 to PC Vault
+        continue-on-error: true
+        env:
+          HEYDANI_PORTAL_URL: ${{ inputs.portal_url }}
+          HEYDANI_UPLOAD_KEY: ${{ inputs.vault_key }}
+        run: |
+          VER="${{ github.event.inputs.version || '1.0.89' }}"
+          RC_VER="${{ github.event.inputs.remote_core_version || '1.0.17' }}"
+          python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin"
+          python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin.sha256"
+          python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_amd64.deb"
+          python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_amd64.deb.sha256"
+          if [ -f "heydani_kit/remote_core/dist/HeyDani_RemoteCore_v${RC_VER}_linux_amd64.tar.gz" ]; then
+            python heydani_kit/upload_to_vault.py "heydani_kit/remote_core/dist/HeyDani_RemoteCore_v${RC_VER}_linux_amd64.tar.gz"
+            python heydani_kit/upload_to_vault.py "heydani_kit/remote_core/dist/HeyDani_RemoteCore_v${RC_VER}_linux_amd64.tar.gz.sha256"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: heydani-linux-v1.0.89
+          path: |
+            heydani_kit/desktop/dist/HeyDani_v*_linux_x64.bin
+            heydani_kit/desktop/dist/HeyDani_v*_linux_x64.bin.sha256
+            heydani_kit/desktop/dist/HeyDani_v*_linux_amd64.deb
+            heydani_kit/desktop/dist/HeyDani_v*_linux_amd64.deb.sha256
+            heydani_kit/remote_core/dist/HeyDani_RemoteCore_v*_linux_amd64.tar.gz*
+          if-no-files-found: error
+
+  build-macos-and-ios:
+    if: ${{ inputs.build_macos != false || inputs.build_ios == true }}
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Inspect macOS & Xcode environment
+        run: |
+          uname -a
+          python3 --version
+          go version
+          xcodebuild -version
+
+      - name: Pull Full Build Kit from PC Vault
+        env:
+          PORTAL_URL: ${{ inputs.portal_url }}
+          VAULT_KEY: ${{ inputs.vault_key }}
+        run: |
+          curl -fSL -H "X-Mac-Build-Key: ${VAULT_KEY}" \
+            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.0.89' }}_Full_Build_Kit.zip" -o kit.zip
+          shasum -a 256 kit.zip
+          rm -rf heydani_kit
+          unzip -q kit.zip -d heydani_kit
+
+      - name: Test macOS Go Remote Core
+        if: ${{ inputs.build_macos != false }}
+        run: |
+          if [ -d "heydani_kit/remote_core" ]; then
+            cd heydani_kit/remote_core
+            CGO_ENABLED=0 go test -v ./...
+          fi
+
+      - name: Compile macOS Hey Dani.app (with ScreenCaptureKit + CGVirtualDisplay Remote Core) + DMG & upload to PC
+        if: ${{ inputs.build_macos != false }}
+        env:
+          PORTAL_URL: ${{ inputs.portal_url }}
+          VAULT_KEY: ${{ inputs.vault_key }}
+        run: |
+          VER="${{ github.event.inputs.version || '1.0.89' }}"
+          RC_VER="${{ github.event.inputs.remote_core_version || '1.0.17' }}"
+          cd heydani_kit/desktop
+          chmod +x build_macos_dmg.sh install_macos.sh
+          HEYDANI_VERSION="${VER}" HEYDANI_PORTAL_URL="${PORTAL_URL}" HEYDANI_UPLOAD_KEY="${VAULT_KEY}" ./build_macos_dmg.sh
+          if [ -f "macos_audio_tap.swift" ]; then
+            test -x "dist/Hey Dani.app/Contents/MacOS/HeyDaniAudioTap"
+          fi
+          test -x "dist/Hey Dani.app/Contents/MacOS/HeyDaniMacRemoteHelper"
+          test -x "dist/Hey Dani.app/Contents/MacOS/HeyDaniRemoteCore"
+          echo "=== Smoke testing macOS HeyDaniRemoteCore + CGVirtualDisplay helper ==="
+          "dist/Hey Dani.app/Contents/MacOS/HeyDaniRemoteCore" --port 18779 --token test_mac_tok_1234 >/tmp/rc_mac.log 2>&1 &
+          RC_PID=$!
+          sleep 1.5
+          curl -sf http://127.0.0.1:18779/api/remote/ping
+          echo ""
+          curl -sf -H "X-Dani-Token: test_mac_tok_1234" http://127.0.0.1:18779/api/remote/vdd
+          echo ""
+          kill $RC_PID 2>/dev/null || true
+          test -f "dist/HeyDani_v${VER}_macos.dmg"
+          ls -lh "dist/HeyDani_v${VER}_macos.dmg"
+          (
+            cd "dist/Hey Dani.app/Contents/MacOS"
+            zip -q "../../../HeyDani_RemoteCore_v${RC_VER}_macos.zip" HeyDaniRemoteCore HeyDaniMacRemoteHelper
+          )
+          (cd dist && shasum -a 256 "HeyDani_RemoteCore_v${RC_VER}_macos.zip" > "HeyDani_RemoteCore_v${RC_VER}_macos.zip.sha256")
+          if [ -f "dist/HeyDani_v${VER}_macos.dmg.sha256" ]; then
+            HEYDANI_PORTAL_URL="${PORTAL_URL}" HEYDANI_UPLOAD_KEY="${VAULT_KEY}" \
+              python3 ../upload_to_vault.py "dist/HeyDani_v${VER}_macos.dmg.sha256" || true
+          fi
+          HEYDANI_PORTAL_URL="${PORTAL_URL}" HEYDANI_UPLOAD_KEY="${VAULT_KEY}" \
+            python3 ../upload_to_vault.py "dist/HeyDani_RemoteCore_v${RC_VER}_macos.zip" || true
+          HEYDANI_PORTAL_URL="${PORTAL_URL}" HEYDANI_UPLOAD_KEY="${VAULT_KEY}" \
+            python3 ../upload_to_vault.py "dist/HeyDani_RemoteCore_v${RC_VER}_macos.zip.sha256" || true
+
+      - name: Compile iOS Xcode Project + Unsigned IPA v1.0.36 & upload to PC
+        if: ${{ inputs.build_ios == true }}
+        env:
+          PORTAL_URL: ${{ inputs.portal_url }}
+          VAULT_KEY: ${{ inputs.vault_key }}
+        run: |
+          cd heydani_kit/ios
+          chmod +x build_ios_xcode.sh
+          HEYDANI_PORTAL_URL="${PORTAL_URL}" HEYDANI_UPLOAD_KEY="${VAULT_KEY}" ./build_ios_xcode.sh
+          test -f "dist/HeyDani_v1.0.36_ios_unsigned.ipa"
+          ls -lh dist/
+          for f in dist/*.sha256 dist/*.app.zip; do
+            if [ -f "$f" ]; then
+              HEYDANI_PORTAL_URL="${PORTAL_URL}" HEYDANI_UPLOAD_KEY="${VAULT_KEY}" \
+                python3 ../upload_to_vault.py "$f" || true
+            fi
+          done
+
+      - name: Upload Apple GitHub Actions Artifacts (Backup)
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: heydani-apple-v1.0.89
+          path: |
+            heydani_kit/desktop/dist/*.dmg
+            heydani_kit/desktop/dist/*.sha256
+            heydani_kit/desktop/dist/HeyDani_RemoteCore_v*.zip
+            heydani_kit/ios/dist/*
+          if-no-files-found: ignore
+
+  build-android:
+    if: ${{ inputs.build_android == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Pull Full Build Kit from PC Vault
+        env:
+          PORTAL_URL: ${{ inputs.portal_url }}
+          VAULT_KEY: ${{ inputs.vault_key }}
+        run: |
+          curl -fSL -H "X-Mac-Build-Key: ${VAULT_KEY}" \
+            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.0.89' }}_Full_Build_Kit.zip" -o kit.zip
+          rm -rf heydani_kit
+          unzip -q kit.zip -d heydani_kit
+
+      - name: Compile signed Android APK & Play Store AAB v1.0.36
+        working-directory: heydani_kit/android
+        run: |
+          rm -f local.properties
+          sed -i '/org.gradle.java.home/d' gradle.properties
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/HeyDani_v1.0.36.apk
+          cp app/build/outputs/bundle/release/app-release.aab dist/HeyDani_v1.0.36.aab
+          (cd dist && sha256sum HeyDani_v1.0.36.apk > HeyDani_v1.0.36.apk.sha256 && sha256sum HeyDani_v1.0.36.aab > HeyDani_v1.0.36.aab.sha256)
+          ls -lh dist/
+
+      - name: Upload Android APK, AAB & SHA-256 to PC Vault
+        continue-on-error: true
+        env:
+          HEYDANI_PORTAL_URL: ${{ inputs.portal_url }}
+          HEYDANI_UPLOAD_KEY: ${{ inputs.vault_key }}
+        run: |
+          python3 heydani_kit/upload_to_vault.py heydani_kit/android/dist/HeyDani_v1.0.36.apk
+          python3 heydani_kit/upload_to_vault.py heydani_kit/android/dist/HeyDani_v1.0.36.apk.sha256
+          python3 heydani_kit/upload_to_vault.py heydani_kit/android/dist/HeyDani_v1.0.36.aab
+          python3 heydani_kit/upload_to_vault.py heydani_kit/android/dist/HeyDani_v1.0.36.aab.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: heydani-android-v1.0.36
+          path: |
+            heydani_kit/android/dist/HeyDani_v1.0.36.apk
+            heydani_kit/android/dist/HeyDani_v1.0.36.aab
+            heydani_kit/android/dist/*.sha256
+          if-no-files-found: error
