@@ -22,7 +22,7 @@ on:
       ios_version:
         description: "iOS version tag"
         required: false
-        default: "1.0.37"
+        default: "1.0.38"
       build_windows:
         description: "Build Windows installer"
         required: false
@@ -349,7 +349,7 @@ jobs:
           PORTAL_URL: ${{ inputs.portal_url }}
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
-          IOS_VER="${{ github.event.inputs.ios_version || '1.0.37' }}"
+          IOS_VER="${{ github.event.inputs.ios_version || '1.0.38' }}"
           cd heydani_kit/ios
           chmod +x build_ios_xcode.sh
           HEYDANI_IOS_VERSION="${IOS_VER}" HEYDANI_PORTAL_URL="${PORTAL_URL}" HEYDANI_UPLOAD_KEY="${VAULT_KEY}" ./build_ios_xcode.sh
