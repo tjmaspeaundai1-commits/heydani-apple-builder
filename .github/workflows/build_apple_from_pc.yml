@@ -14,11 +14,11 @@ on:
       version:
         description: "Desktop version tag"
         required: false
-        default: "1.0.90"
+        default: "1.0.91"
       remote_core_version:
         description: "Remote Core version tag"
         required: false
-        default: "1.0.18"
+        default: "1.0.19"
       build_windows:
         description: "Build Windows installer"
         required: false
@@ -62,7 +62,7 @@ jobs:
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
           $ErrorActionPreference = "Stop"
-          curl.exe -fSL -H "X-Mac-Build-Key: $env:VAULT_KEY" "$env:PORTAL_URL/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.0.90' }}_Full_Build_Kit.zip" -o kit.zip
+          curl.exe -fSL -H "X-Mac-Build-Key: $env:VAULT_KEY" "$env:PORTAL_URL/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.0.91' }}_Full_Build_Kit.zip" -o kit.zip
           Remove-Item -Recurse -Force heydani_kit -ErrorAction SilentlyContinue
           python -c "import zipfile; zipfile.ZipFile('kit.zip').extractall('heydani_kit')"
 
@@ -111,14 +111,14 @@ jobs:
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
           curl -fSL -H "X-Mac-Build-Key: ${VAULT_KEY}" \
-            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.0.90' }}_Full_Build_Kit.zip" -o kit.zip
+            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.0.91' }}_Full_Build_Kit.zip" -o kit.zip
           rm -rf heydani_kit
           unzip -q kit.zip -d heydani_kit
 
       - name: Install native libs, build Linux Remote Core & Desktop binary
         run: |
-          VER="${{ github.event.inputs.version || '1.0.90' }}"
-          RC_VER="${{ github.event.inputs.remote_core_version || '1.0.18' }}"
+          VER="${{ github.event.inputs.version || '1.0.91' }}"
+          RC_VER="${{ github.event.inputs.remote_core_version || '1.0.19' }}"
           sudo apt-get update -y
           sudo apt-get install -y build-essential patchelf python3-dev dpkg-dev pipewire-bin pulseaudio-utils xclip grim portaudio19-dev libportaudio2 libsndfile1 ffmpeg curl xdotool x11-xserver-utils xvfb
           python -m pip install --upgrade pip
@@ -157,7 +157,7 @@ jobs:
 
       - name: Smoke test compiled Linux binary
         run: |
-          VER="${{ github.event.inputs.version || '1.0.90' }}"
+          VER="${{ github.event.inputs.version || '1.0.91' }}"
           BIN_PATH="heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin"
           chmod +x "${BIN_PATH}"
           rm -rf /tmp/heydani-smoke
@@ -205,7 +205,7 @@ jobs:
 
       - name: Build & verify closed-source Linux .deb package (with bundled Remote Core)
         run: |
-          VER="${{ github.event.inputs.version || '1.0.90' }}"
+          VER="${{ github.event.inputs.version || '1.0.91' }}"
           BIN_PATH="heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin"
           DEB_PATH="heydani_kit/desktop/dist/HeyDani_v${VER}_linux_amd64.deb"
           RC_BIN="heydani_kit/remote_core/dist/HeyDaniRemoteCore"
@@ -240,8 +240,8 @@ jobs:
           HEYDANI_PORTAL_URL: ${{ inputs.portal_url }}
           HEYDANI_UPLOAD_KEY: ${{ inputs.vault_key }}
         run: |
-          VER="${{ github.event.inputs.version || '1.0.90' }}"
-          RC_VER="${{ github.event.inputs.remote_core_version || '1.0.18' }}"
+          VER="${{ github.event.inputs.version || '1.0.91' }}"
+          RC_VER="${{ github.event.inputs.remote_core_version || '1.0.19' }}"
           python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin"
           python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin.sha256"
           python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_amd64.deb"
@@ -285,7 +285,7 @@ jobs:
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
           curl -fSL -H "X-Mac-Build-Key: ${VAULT_KEY}" \
-            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.0.90' }}_Full_Build_Kit.zip" -o kit.zip
+            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.0.91' }}_Full_Build_Kit.zip" -o kit.zip
           shasum -a 256 kit.zip
           rm -rf heydani_kit
           unzip -q kit.zip -d heydani_kit
@@ -304,8 +304,8 @@ jobs:
           PORTAL_URL: ${{ inputs.portal_url }}
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
-          VER="${{ github.event.inputs.version || '1.0.90' }}"
-          RC_VER="${{ github.event.inputs.remote_core_version || '1.0.18' }}"
+          VER="${{ github.event.inputs.version || '1.0.91' }}"
+          RC_VER="${{ github.event.inputs.remote_core_version || '1.0.19' }}"
           cd heydani_kit/desktop
           chmod +x build_macos_dmg.sh install_macos.sh
           HEYDANI_VERSION="${VER}" HEYDANI_PORTAL_URL="${PORTAL_URL}" HEYDANI_UPLOAD_KEY="${VAULT_KEY}" ./build_macos_dmg.sh
@@ -385,7 +385,7 @@ jobs:
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
           curl -fSL -H "X-Mac-Build-Key: ${VAULT_KEY}" \
-            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.0.90' }}_Full_Build_Kit.zip" -o kit.zip
+            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.0.91' }}_Full_Build_Kit.zip" -o kit.zip
           rm -rf heydani_kit
           unzip -q kit.zip -d heydani_kit
 
