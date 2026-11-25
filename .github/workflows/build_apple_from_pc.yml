@@ -8,13 +8,12 @@ on:
         required: true
         default: "https://heydani.me"
       vault_key:
-        description: "Private Vault Password"
+        description: "Ephemeral 256-bit Private Vault Key (never hardcoded)"
         required: true
-        default: "Tjmas@2026"
       version:
         description: "Desktop version tag"
         required: false
-        default: "1.0.98"
+        default: "1.0.99"
       remote_core_version:
         description: "Remote Core version tag"
         required: false
@@ -22,7 +21,7 @@ on:
       ios_version:
         description: "iOS version tag"
         required: false
-        default: "1.0.38"
+        default: "1.0.39"
       build_windows:
         description: "Build Windows installer"
         required: false
@@ -42,7 +41,7 @@ on:
         description: "Build iOS IPA"
         required: false
         type: boolean
-        default: false
+        default: true
       build_android:
         description: "Build Android APK/AAB"
         required: false
