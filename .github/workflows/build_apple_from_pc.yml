@@ -21,7 +21,7 @@ on:
       ios_version:
         description: "iOS version tag"
         required: false
-        default: "1.0.41"
+        default: "1.0.42"
       build_windows:
         description: "Build Windows installer"
         required: false
