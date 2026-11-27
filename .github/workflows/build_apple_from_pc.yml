@@ -13,11 +13,11 @@ on:
       version:
         description: "Desktop version tag"
         required: false
-        default: "1.1.02"
+        default: "1.1.05"
       remote_core_version:
         description: "Remote Core version tag"
         required: false
-        default: "1.0.26"
+        default: "1.0.27"
       ios_version:
         description: "iOS version tag"
         required: false
