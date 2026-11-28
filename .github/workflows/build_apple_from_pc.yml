@@ -13,7 +13,7 @@ on:
       version:
         description: "Desktop version tag"
         required: false
-        default: "1.1.07"
+        default: "1.1.08"
       remote_core_version:
         description: "Remote Core version tag"
         required: false
@@ -257,7 +257,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: heydani-linux-v1.0.90
+          name: heydani-linux-v${{ github.event.inputs.version || '1.1.08' }}
           path: |
             heydani_kit/desktop/dist/HeyDani_v*_linux_x64.bin
             heydani_kit/desktop/dist/HeyDani_v*_linux_x64.bin.sha256
@@ -288,7 +288,7 @@ jobs:
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
           curl -fSL -H "X-Mac-Build-Key: ${VAULT_KEY}" \
-            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.07' }}_Full_Build_Kit.zip" -o kit.zip
+            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.08' }}_Full_Build_Kit.zip" -o kit.zip
           shasum -a 256 kit.zip
           rm -rf heydani_kit
           unzip -q kit.zip -d heydani_kit
@@ -305,7 +305,7 @@ jobs:
           PORTAL_URL: ${{ inputs.portal_url }}
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
-          VER="${{ github.event.inputs.version || '1.1.07' }}"
+          VER="${{ github.event.inputs.version || '1.1.08' }}"
           RC_VER="${{ github.event.inputs.remote_core_version || '1.0.28' }}"
           cd heydani_kit/desktop
           chmod +x build_macos_dmg.sh install_macos.sh
@@ -344,7 +344,7 @@ jobs:
         uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: heydani-macos-v${{ github.event.inputs.version || '1.1.07' }}
+          name: heydani-macos-v${{ github.event.inputs.version || '1.1.08' }}
           path: |
             heydani_kit/desktop/dist/*.dmg
             heydani_kit/desktop/dist/*.sha256
@@ -378,7 +378,7 @@ jobs:
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
           curl -fSL -H "X-Mac-Build-Key: ${VAULT_KEY}" \
-            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.07' }}_Full_Build_Kit.zip" -o kit.zip
+            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.08' }}_Full_Build_Kit.zip" -o kit.zip
           shasum -a 256 kit.zip
           rm -rf heydani_kit
           unzip -q kit.zip -d heydani_kit
