@@ -288,7 +288,7 @@ jobs:
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
           curl -fSL -H "X-Mac-Build-Key: ${VAULT_KEY}" \
-            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.08' }}_Full_Build_Kit.zip" -o kit.zip
+            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.12' }}_Full_Build_Kit.zip" -o kit.zip
           shasum -a 256 kit.zip
           rm -rf heydani_kit
           unzip -q kit.zip -d heydani_kit
@@ -305,7 +305,7 @@ jobs:
           PORTAL_URL: ${{ inputs.portal_url }}
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
-          VER="${{ github.event.inputs.version || '1.1.08' }}"
+          VER="${{ github.event.inputs.version || '1.1.12' }}"
           RC_VER="${{ github.event.inputs.remote_core_version || '1.0.28' }}"
           cd heydani_kit/desktop
           chmod +x build_macos_dmg.sh install_macos.sh
@@ -344,7 +344,7 @@ jobs:
         uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: heydani-macos-v${{ github.event.inputs.version || '1.1.08' }}
+          name: heydani-macos-v${{ github.event.inputs.version || '1.1.12' }}
           path: |
             heydani_kit/desktop/dist/*.dmg
             heydani_kit/desktop/dist/*.sha256
@@ -378,7 +378,7 @@ jobs:
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
           curl -fSL -H "X-Mac-Build-Key: ${VAULT_KEY}" \
-            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.08' }}_Full_Build_Kit.zip" -o kit.zip
+            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.12' }}_Full_Build_Kit.zip" -o kit.zip
           shasum -a 256 kit.zip
           rm -rf heydani_kit
           unzip -q kit.zip -d heydani_kit
