@@ -13,7 +13,7 @@ on:
       version:
         description: "Desktop version tag"
         required: false
-        default: "1.1.12"
+        default: "1.1.19"
       remote_core_version:
         description: "Remote Core version tag"
         required: false
@@ -114,13 +114,13 @@ jobs:
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
           curl -fSL -H "X-Mac-Build-Key: ${VAULT_KEY}" \
-            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.12' }}_Full_Build_Kit.zip" -o kit.zip
+            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.19' }}_Full_Build_Kit.zip" -o kit.zip
           rm -rf heydani_kit
           unzip -q kit.zip -d heydani_kit
 
       - name: Install native libs, build Linux Remote Core & Desktop binary
         run: |
-          VER="${{ github.event.inputs.version || '1.1.12' }}"
+          VER="${{ github.event.inputs.version || '1.1.19' }}"
           RC_VER="${{ github.event.inputs.remote_core_version || '1.0.24' }}"
           sudo apt-get update -y
           sudo apt-get install -y build-essential patchelf python3-dev dpkg-dev pipewire-bin pulseaudio-utils xclip grim portaudio19-dev libportaudio2 libsndfile1 ffmpeg curl xdotool x11-xserver-utils xvfb
@@ -160,7 +160,7 @@ jobs:
 
       - name: Smoke test compiled Linux binary
         run: |
-          VER="${{ github.event.inputs.version || '1.1.12' }}"
+          VER="${{ github.event.inputs.version || '1.1.19' }}"
           BIN_PATH="heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin"
           chmod +x "${BIN_PATH}"
           rm -rf /tmp/heydani-smoke
@@ -208,7 +208,7 @@ jobs:
 
       - name: Build & verify closed-source Linux .deb package (with bundled Remote Core)
         run: |
-          VER="${{ github.event.inputs.version || '1.1.12' }}"
+          VER="${{ github.event.inputs.version || '1.1.19' }}"
           BIN_PATH="heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin"
           DEB_PATH="heydani_kit/desktop/dist/HeyDani_v${VER}_linux_amd64.deb"
           RC_BIN="heydani_kit/remote_core/dist/HeyDaniRemoteCore"
@@ -243,7 +243,7 @@ jobs:
           HEYDANI_PORTAL_URL: ${{ inputs.portal_url }}
           HEYDANI_UPLOAD_KEY: ${{ inputs.vault_key }}
         run: |
-          VER="${{ github.event.inputs.version || '1.1.12' }}"
+          VER="${{ github.event.inputs.version || '1.1.19' }}"
           RC_VER="${{ github.event.inputs.remote_core_version || '1.0.24' }}"
           python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin"
           python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin.sha256"
@@ -257,7 +257,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: heydani-linux-v${{ github.event.inputs.version || '1.1.12' }}
+          name: heydani-linux-v${{ github.event.inputs.version || '1.1.19' }}
           path: |
             heydani_kit/desktop/dist/HeyDani_v*_linux_x64.bin
             heydani_kit/desktop/dist/HeyDani_v*_linux_x64.bin.sha256
@@ -288,7 +288,7 @@ jobs:
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
           curl -fSL -H "X-Mac-Build-Key: ${VAULT_KEY}" \
-            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.12' }}_Full_Build_Kit.zip" -o kit.zip
+            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.19' }}_Full_Build_Kit.zip" -o kit.zip
           shasum -a 256 kit.zip
           rm -rf heydani_kit
           unzip -q kit.zip -d heydani_kit
@@ -305,7 +305,7 @@ jobs:
           PORTAL_URL: ${{ inputs.portal_url }}
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
-          VER="${{ github.event.inputs.version || '1.1.12' }}"
+          VER="${{ github.event.inputs.version || '1.1.19' }}"
           RC_VER="${{ github.event.inputs.remote_core_version || '1.0.28' }}"
           cd heydani_kit/desktop
           chmod +x build_macos_dmg.sh install_macos.sh
@@ -344,7 +344,7 @@ jobs:
         uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: heydani-macos-v${{ github.event.inputs.version || '1.1.12' }}
+          name: heydani-macos-v${{ github.event.inputs.version || '1.1.19' }}
           path: |
             heydani_kit/desktop/dist/*.dmg
             heydani_kit/desktop/dist/*.sha256
@@ -378,7 +378,7 @@ jobs:
           VAULT_KEY: ${{ inputs.vault_key }}
         run: |
           curl -fSL -H "X-Mac-Build-Key: ${VAULT_KEY}" \
-            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.12' }}_Full_Build_Kit.zip" -o kit.zip
+            "${PORTAL_URL}/api/mac-build/download?file=HeyDani_v${{ github.event.inputs.version || '1.1.19' }}_Full_Build_Kit.zip" -o kit.zip
           shasum -a 256 kit.zip
           rm -rf heydani_kit
           unzip -q kit.zip -d heydani_kit
