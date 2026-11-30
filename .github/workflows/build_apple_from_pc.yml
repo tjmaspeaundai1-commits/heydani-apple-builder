@@ -308,8 +308,10 @@ jobs:
           VER="${{ github.event.inputs.version || '1.1.23' }}"
           RC_VER="${{ github.event.inputs.remote_core_version || '1.0.28' }}"
           cd heydani_kit/desktop
+          tr -d '\r' < build_macos_dmg.sh > _bmd.sh && mv _bmd.sh build_macos_dmg.sh
+          tr -d '\r' < install_macos.sh > _ims.sh && mv _ims.sh install_macos.sh
           chmod +x build_macos_dmg.sh install_macos.sh
-          HEYDANI_VERSION="${VER}" HEYDANI_PORTAL_URL="${PORTAL_URL}" HEYDANI_UPLOAD_KEY="${VAULT_KEY}" ./build_macos_dmg.sh
+          HEYDANI_VERSION="${VER}" HEYDANI_PORTAL_URL="${PORTAL_URL}" HEYDANI_UPLOAD_KEY="${VAULT_KEY}" bash ./build_macos_dmg.sh
           if [ -f "macos_audio_tap.swift" ]; then
             test -x "dist/Hey Dani.app/Contents/MacOS/HeyDaniAudioTap"
           fi
