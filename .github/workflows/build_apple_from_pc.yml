@@ -245,13 +245,13 @@ jobs:
         run: |
           VER="${{ github.event.inputs.version || '1.1.19' }}"
           RC_VER="${{ github.event.inputs.remote_core_version || '1.0.24' }}"
-          python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin"
-          python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin.sha256"
-          python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_amd64.deb"
-          python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_amd64.deb.sha256"
+          python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_amd64.deb" || true
+          python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_amd64.deb.sha256" || true
+          python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin" || true
+          python heydani_kit/upload_to_vault.py "heydani_kit/desktop/dist/HeyDani_v${VER}_linux_x64.bin.sha256" || true
           if [ -f "heydani_kit/remote_core/dist/HeyDani_RemoteCore_v${RC_VER}_linux_amd64.tar.gz" ]; then
-            python heydani_kit/upload_to_vault.py "heydani_kit/remote_core/dist/HeyDani_RemoteCore_v${RC_VER}_linux_amd64.tar.gz"
-            python heydani_kit/upload_to_vault.py "heydani_kit/remote_core/dist/HeyDani_RemoteCore_v${RC_VER}_linux_amd64.tar.gz.sha256"
+            python heydani_kit/upload_to_vault.py "heydani_kit/remote_core/dist/HeyDani_RemoteCore_v${RC_VER}_linux_amd64.tar.gz" || true
+            python heydani_kit/upload_to_vault.py "heydani_kit/remote_core/dist/HeyDani_RemoteCore_v${RC_VER}_linux_amd64.tar.gz.sha256" || true
           fi
 
       - uses: actions/upload-artifact@v4
